@@ -29,7 +29,7 @@ class SendTelegramNotification implements ShouldQueue
     public function handle(TelegramGatewayService $telegramGateway): void
     {
         if (!$telegramGateway->sendMessage($this->chatId, $this->message, $this->parseMode)) {
-            throw new RuntimeException("Telegram notification failed for chat ID {$this->chatId}.");
+            throw new RuntimeException('Telegram notification delivery failed.');
         }
     }
 
@@ -41,7 +41,6 @@ class SendTelegramNotification implements ShouldQueue
     public function failed(Throwable $exception): void
     {
         Log::error('Telegram notification permanently failed.', [
-            'chat_id' => $this->chatId,
             'error' => $exception->getMessage(),
         ]);
     }

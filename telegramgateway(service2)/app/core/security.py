@@ -4,7 +4,16 @@ from app.config.config import settings
 
 def validate_webhook_secret(headers: Mapping[str, str]) -> bool:
     token = settings.TELEGRAM_WEBHOOK_SECRET_TOKEN
+    if not token:
+        return False
     incoming = headers.get("x-telegram-bot-api-secret-token") or headers.get("X-Telegram-Bot-Api-Secret-Token")
+    return incoming is not None and hmac.compare_digest(incoming, token)
+
+def validate_internal_token(headers: Mapping[str, str]) -> bool:
+    token = settings.INTERNAL_API_TOKEN
+    if not token:
+        return False
+    incoming = headers.get("x-internal-token") or headers.get("X-Internal-Token")
     return incoming is not None and hmac.compare_digest(incoming, token)
 
 def validate_webapp_init_data(query: str) -> bool:

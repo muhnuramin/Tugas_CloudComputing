@@ -49,50 +49,66 @@ class TelegramGatewayService
         SendTelegramNotification::dispatch($user->telegram_chat_id, $message, 'HTML')->afterCommit();
     }
 
-    /**
-     * Kirim langsung ke Bot API bila token tersedia; gunakan Gateway sebagai fallback.
-     */
-    public function sendMessage(string|int $chatId, string $text, ?string $parseMode = 'HTML'): bool
+    public function sendMessage(
+        string|int $chatId,
+        string $text,
+        ?string $parseMode = 'HTML',
+        string $audience = 'personal',
+    ): bool
     {
-        $botToken = config('services.telegram.bot_token');
-        $sendDirectly = is_string($botToken) && $botToken !== '';
-        $endpoint = $sendDirectly
-            ? "https://api.telegram.org/bot{$botToken}/sendMessage"
-            : "{$this->baseUrl}/send-message";
+        $chatId = (string) $chatId;
+        if (! in_array($audience, ['personal', 'general'], true)) {
+            Log::warning('Telegram message rejected because its audience is invalid.');
+
+            return false;
+        }
+
+        if ($audience === 'personal' && (! ctype_digit($chatId) || (int) $chatId <= 0)) {
+            Log::warning('Personal Telegram message rejected because the chat ID is not a private user ID.');
+
+            return false;
+        }
+
+        $internalToken = config('services.telegram_gateway.internal_token');
+
+        if (! is_string($internalToken) || $internalToken === '') {
+            Log::error('Telegram Gateway internal token is not configured.');
+
+            return false;
+        }
+
         $payload = array_filter([
-            'chat_id' => (string) $chatId,
+            'chat_id' => $chatId,
             'text' => $text,
             'parse_mode' => $parseMode,
+            'audience' => $audience,
         ], fn ($value) => $value !== null);
 
         try {
-            $response = Http::timeout($this->timeout)->post($endpoint, $payload);
+            $response = Http::withHeaders(['X-Internal-Token' => $internalToken])
+                ->timeout($this->timeout)
+                ->post("{$this->baseUrl}/send-message", $payload);
 
-            if ($response->successful() && (! $sendDirectly || $response->json('ok') === true)) {
-                Log::info("Notifikasi Telegram berhasil dikirim ke chat_id: {$chatId}");
+            if ($response->successful() && $response->json('ok') === true) {
+                Log::info('Notifikasi Telegram berhasil dikirim.');
 
                 return true;
             }
 
-            if ($sendDirectly) {
-                Log::warning('Telegram Bot API mengembalikan kegagalan.', [
-                    'status' => $response->status(),
-                    'description' => $response->json('description'),
-                ]);
+            if (
+                $response->status() === 409
+                && $response->json('detail') === 'Duplicate message rejected'
+            ) {
+                Log::warning('Pesan Telegram duplikat ditolak.');
 
-                return false;
+                return true;
             }
 
             Log::warning("Telegram Gateway mengembalikan status [{$response->status()}]: {$response->body()}");
 
             return false;
         } catch (\Throwable $e) {
-            $destination = $sendDirectly ? 'Telegram Bot API' : "Telegram Gateway ({$this->baseUrl})";
-            $error = $sendDirectly
-                ? str_replace((string) $botToken, '[REDACTED]', $e->getMessage())
-                : $e->getMessage();
-
-            Log::error("Gagal terhubung ke {$destination}: {$error}");
+            Log::error("Gagal terhubung ke Telegram Gateway ({$this->baseUrl}): {$e->getMessage()}");
 
             return false;
         }

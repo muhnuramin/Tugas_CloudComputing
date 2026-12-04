@@ -19,9 +19,7 @@ class SendTelegramLoginNotification implements ShouldQueue
 
     public $timeout = 30;
 
-    public function __construct(
-        public array $userData
-    ) {}
+    public function __construct(public string $message) {}
 
     public function handle(TelegramGatewayService $telegramGateway): void
     {
@@ -31,14 +29,9 @@ class SendTelegramLoginNotification implements ShouldQueue
             throw new InvalidArgumentException('Telegram notification chat ID must be configured.');
         }
 
-        $message = implode("\n", [
-            'Notifikasi login LMS',
-            'Nama: '.($this->userData['name'] ?? '-'),
-            'Email: '.($this->userData['email'] ?? '-'),
-            'Pesan: '.($this->userData['message'] ?? '-'),
-        ]);
+        $message = 'Notifikasi login LMS: '.$this->message;
 
-        if (! $telegramGateway->sendMessage($chatId, $message, null)) {
+        if (! $telegramGateway->sendMessage($chatId, $message, null, 'general')) {
             throw new RuntimeException('Telegram login notification could not be delivered.');
         }
     }

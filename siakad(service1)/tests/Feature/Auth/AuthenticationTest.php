@@ -49,8 +49,8 @@ test('successful login queues a Telegram notification for the configured recipie
         'password' => 'password',
     ]);
 
-    Queue::assertPushed(SendTelegramLoginNotification::class, function ($job) use ($user) {
-        return $job->userData['email'] === $user->email;
+    Queue::assertPushed(SendTelegramLoginNotification::class, function ($job) {
+        return $job->message === 'Pengguna berhasil login ke LMS.';
     });
     Queue::assertNotPushed(SendTelegramNotification::class);
 });
@@ -208,7 +208,7 @@ test('telegram notification job sends its message through the configured gateway
     Http::fake([
         '*/send-message' => Http::response(['ok' => true], 200),
     ]);
-    config(['services.telegram.bot_token' => null]);
+    config(['services.telegram_gateway.internal_token' => 'test-internal-token']);
 
     $job = new SendTelegramNotification('123456789', 'KRS Disetujui', null);
     $job->handle(app(TelegramGatewayService::class));
@@ -217,24 +217,47 @@ test('telegram notification job sends its message through the configured gateway
         return str_contains($request->url(), '/send-message') &&
             $request['chat_id'] === '123456789' &&
             $request['text'] === 'KRS Disetujui' &&
+            $request['audience'] === 'personal' &&
+            $request->hasHeader('X-Internal-Token', 'test-internal-token') &&
             ! array_key_exists('parse_mode', $request->data());
     });
 });
 
-test('telegram notification job uses the Bot API directly when a token is configured', function () {
+test('telegram notification job always sends through the gateway', function () {
     Http::fake([
+        '*/send-message' => Http::response(['ok' => true], 200),
         'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
     ]);
-    config(['services.telegram.bot_token' => 'test-bot-token']);
+    config(['services.telegram_gateway.internal_token' => 'test-internal-token']);
 
     $job = new SendTelegramNotification('123456789', 'KRS Disetujui', null);
     $job->handle(app(TelegramGatewayService::class));
 
     Http::assertSent(function ($request) {
-        return $request->url() === 'https://api.telegram.org/bottest-bot-token/sendMessage' &&
+        return str_contains($request->url(), '/send-message') &&
             $request['chat_id'] === '123456789' &&
             $request['text'] === 'KRS Disetujui' &&
-        ! array_key_exists('parse_mode', $request->data());
+            $request->hasHeader('X-Internal-Token', 'test-internal-token') &&
+            ! array_key_exists('parse_mode', $request->data());
+    });
+    Http::assertSentCount(1);
+});
+
+test('general login notification uses the group audience through the gateway', function () {
+    Http::fake([
+        '*/send-message' => Http::response(['ok' => true], 200),
+    ]);
+    config(['services.telegram.notification_chat_id' => '-1001234567890']);
+    config(['services.telegram_gateway.internal_token' => 'test-internal-token']);
+
+    (new SendTelegramLoginNotification('Pengguna berhasil login ke LMS.'))
+        ->handle(app(TelegramGatewayService::class));
+
+    Http::assertSent(function ($request) {
+        return $request['chat_id'] === '-1001234567890' &&
+            $request['audience'] === 'general' &&
+            $request->hasHeader('X-Internal-Token', 'test-internal-token') &&
+            $request['text'] === 'Notifikasi login LMS: Pengguna berhasil login ke LMS.';
     });
 });
 

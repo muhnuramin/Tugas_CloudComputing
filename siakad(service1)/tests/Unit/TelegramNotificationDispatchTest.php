@@ -26,7 +26,7 @@ test('login telegram notification is queued for the users chat id', function () 
 
 test('application notifications are queued after they are saved', function () {
     Queue::fake();
-    config(['services.telegram.notification_chat_id' => null]);
+    config(['services.telegram.notification_chat_id' => '-1001234567890']);
     Schema::create('notifications', function (Blueprint $table) {
         $table->id();
         $table->unsignedBigInteger('user_id');
@@ -61,7 +61,7 @@ test('application notifications are queued after they are saved', function () {
     }
 });
 
-test('application notifications are queued to the configured group without a personal chat id', function () {
+test('application notifications are never queued to the group without a personal chat id', function () {
     Queue::fake();
     config(['services.telegram.notification_chat_id' => '-1001234567890']);
     Schema::create('notifications', function (Blueprint $table) {
@@ -87,12 +87,7 @@ test('application notifications are queued to the configured group without a per
             'Nilai Diperbarui',
             'Nilai Anda telah diperbarui.',
         );
-
-        Queue::assertPushed(SendTelegramNotification::class, function ($job) {
-            return $job->chatId === '-1001234567890' &&
-                str_contains($job->message, 'Penerima: Test Recipient') &&
-                str_contains($job->message, 'Nilai Anda telah diperbarui.');
-        });
+        Queue::assertNotPushed(SendTelegramNotification::class);
     } finally {
         Schema::dropIfExists('notifications');
     }

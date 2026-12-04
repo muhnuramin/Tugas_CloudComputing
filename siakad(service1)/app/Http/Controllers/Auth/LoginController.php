@@ -23,16 +23,9 @@ class LoginController extends Controller
             // Regenerasi session untuk keamanan
             $request->session()->regenerate();
 
-            // Mengambil data user yang berhasil login
-            $user = Auth::user();
-
             // Mengirim notifikasi melalui Laravel Queue
             if (config('services.telegram.notification_chat_id')) {
-                SendTelegramLoginNotification::dispatch([
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'message' => 'Pengguna berhasil login ke LMS',
-                ]);
+                SendTelegramLoginNotification::dispatch('Pengguna berhasil login ke LMS.');
             }
 
             // Langsung arahkan user ke dashboard

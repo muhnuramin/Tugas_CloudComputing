@@ -60,11 +60,11 @@ return [
     'telegram_gateway' => [
         'base_url' => env('TELEGRAM_GATEWAY_URL', 'http://127.0.0.1:8000'),
         'timeout' => (int) env('TELEGRAM_GATEWAY_TIMEOUT', 5),
+        'internal_token' => env('TELEGRAM_GATEWAY_INTERNAL_TOKEN'),
     ],
 
     'telegram' => [
         'url' => env('TELEGRAM_SERVICE_URL', env('TELEGRAM_GATEWAY_URL')),
-        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'notification_chat_id' => env('TELEGRAM_NOTIFICATION_CHAT_ID'),
     ],
 

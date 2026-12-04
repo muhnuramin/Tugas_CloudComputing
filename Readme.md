@@ -45,8 +45,7 @@ Jalankan proyek di bawah `$HOME` (contoh: `/home/nama-user/projects`), bukan di 
 graph TD
     Browser["Browser"] -->|"HTTP :APP_PORT"| SIAKAD["SIAKAD: Laravel / PHP 8.4"]
     SIAKAD -->|"mysql:3306"| DB[("MySQL SIAKAD")]
-    SIAKAD -->|"HTTPS"| Telegram["Telegram Bot API"]
-    SIAKAD -. "fallback HTTP :8002" .-> Gateway["Telegram Gateway: FastAPI"]
+    SIAKAD -->|"HTTP + X-Internal-Token :8002"| Gateway["Telegram Gateway: FastAPI"]
     Gateway --> GatewayDB[("MySQL Gateway")]
     Gateway -->|"HTTPS"| Telegram
 ```
@@ -183,21 +182,26 @@ Konfigurasi dasar SIAKAD pada `.env`:
 - `APP_URL=http://localhost:8080` dan `APP_PORT=8080` (ubah jika port sedang dipakai).
 - `DB_HOST=mysql`, `DB_PORT=3306`, `DB_DATABASE=siakad`, `DB_USERNAME=sail`, dan `DB_PASSWORD` sesuai konfigurasi. `DB_HOST` harus tetap `mysql` untuk koneksi antarkontainer.
 - Jika port MySQL host `3306` bentrok, atur `FORWARD_DB_PORT=3308`; ini tidak mengubah `DB_PORT` di dalam jaringan Docker.
-- Isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_NOTIFICATION_CHAT_ID` jika ingin mengirim notifikasi langsung ke grup.
-- `TELEGRAM_GATEWAY_URL=http://host.docker.internal:8002` dipakai sebagai fallback jika pengiriman langsung tidak dikonfigurasi.
+- Isi `TELEGRAM_NOTIFICATION_CHAT_ID` untuk tujuan notifikasi umum di grup.
+- Isi `TELEGRAM_BOT_TOKEN` di `.env` Gateway; semua pengiriman SIAKAD melewati Gateway agar tercatat di database Gateway.
+- `TELEGRAM_GATEWAY_URL=http://host.docker.internal:8002` menunjuk ke API Gateway dari container SIAKAD.
+- Isi `TELEGRAM_GATEWAY_INTERNAL_TOKEN` dan `INTERNAL_API_TOKEN` dengan nilai rahasia yang sama untuk mengautentikasi komunikasi SIAKAD–Gateway. Buat nilai acak yang kuat; jangan gunakan token webhook Telegram untuk ini.
+- Isi `TELEGRAM_WEBHOOK_SECRET_TOKEN` di Gateway dan daftarkan nilai yang sama sebagai secret token saat memasang webhook Telegram.
 
-Token SIAKAD dan Gateway harus berasal dari bot yang sama jika Gateway dipakai. Jangan menaruh token atau Chat ID grup di README, `.env.example`, source code, atau commit. Jika token pernah terpublikasi, cabut dan buat token baru melalui BotFather.
+Jangan menaruh token atau Chat ID grup di README, `.env.example`, source code, atau commit. Jika token pernah terpublikasi, cabut dan buat token baru melalui BotFather.
 
-### 3. (Opsional) Jalankan Telegram Gateway
+### 3. Jalankan Telegram Gateway
 
-Jika SIAKAD sudah memiliki `TELEGRAM_BOT_TOKEN`, pengiriman notifikasi dapat dilakukan langsung ke Telegram Bot API; Gateway bukan syarat untuk jalur utama. Jalankan Gateway jika ingin menyediakan jalur fallback:
+Gateway diperlukan untuk pengiriman notifikasi karena layanan ini mengautentikasi permintaan, mencegah duplikat, dan mencatat hasil kirim:
 
 ```bash
 cd "$HOME/projects/Tugas_CloudComputing/telegramgateway(service2)"
 docker compose up -d --build
+docker compose exec app alembic upgrade head
 ```
 
 Dokumentasi Gateway tersedia di [http://localhost:8002/docs](http://localhost:8002/docs).
+Endpoint pengiriman Gateway memerlukan header internal dan mencatat status, Telegram message ID, error, tujuan, serta hash pesan (bukan isi teks) di database Gateway. Pengiriman personal hanya menerima ID chat privat positif; pesan KRS/nilai dikirim ke chat Telegram mahasiswa, bukan grup. Grup hanya digunakan oleh notifikasi umum seperti login.
 
 ### 4. Pasang dependensi SIAKAD
 
@@ -252,9 +256,9 @@ Jangan jalankan `php artisan` langsung di PowerShell/Ubuntu host untuk aplikasi 
 ## Menguji notifikasi Telegram
 
 1. Buka bot Telegram dan tekan **Start**.
-2. Tambahkan bot ke grup privat yang anggotanya berwenang melihat notifikasi akademik dan informasi login.
-3. Atur `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_NOTIFICATION_CHAT_ID` pada `.env` SIAKAD. Chat ID grup dan token adalah rahasia; jangan tempelkan nilainya ke chat atau commit.
-4. Jika menggunakan Gateway sebagai fallback, pastikan Gateway berjalan dan variabel token Gateway telah diatur. Token SIAKAD yang valid membuat SIAKAD mengirim langsung ke Bot API.
+2. Tambahkan bot ke grup privat untuk notifikasi umum seperti login; jangan gunakan grup untuk nilai atau KRS.
+3. Atur `TELEGRAM_BOT_TOKEN` pada `.env` Gateway, serta `TELEGRAM_NOTIFICATION_CHAT_ID` pada `.env` SIAKAD. Chat ID grup dan token adalah rahasia; jangan tempelkan nilainya ke chat atau commit.
+4. Pastikan Gateway berjalan, migrasi database Gateway sudah diterapkan, dan kedua variabel `*_INTERNAL_TOKEN` memiliki nilai yang sama.
 5. Setelah mengubah `.env`, mulai ulang aplikasi dan worker:
 
    ```bash
@@ -262,10 +266,10 @@ Jangan jalankan `php artisan` langsung di PowerShell/Ubuntu host untuk aplikasi 
    ```
 
 6. Uji alur berikut dan pastikan worker tetap hidup:
-   - **Login:** logout, lalu login kembali; grup seharusnya menerima notifikasi login.
-   - **KRS:** ajukan KRS sebagai mahasiswa, lalu minta dosen PA/admin menyetujui atau menolak pengajuan.
+   - **Login:** logout, lalu login kembali; grup dapat menerima notifikasi login yang bersifat umum.
+   - **KRS:** ajukan KRS sebagai mahasiswa, lalu minta dosen PA/admin menyetujui atau menolak pengajuan; notifikasi hanya dikirim ke chat pribadi mahasiswa jika chat ID sudah disimpan.
    - **Perubahan jadwal:** sebagai admin, ubah hari, jam, atau ruangan kelas yang memiliki mahasiswa terdaftar.
-   - **Nilai:** sebagai dosen, simpan atau perbarui nilai mahasiswa.
+   - **Nilai:** sebagai dosen, simpan atau perbarui nilai mahasiswa; notifikasi hanya dikirim ke chat pribadi mahasiswa jika chat ID sudah disimpan.
 
 Periksa status dan log jika notifikasi tidak tiba:
 
@@ -275,7 +279,7 @@ docker compose -p siakadservice1 logs --tail=100 laravel.test laravel.queue
 docker compose -p siakadservice1 exec laravel.test php artisan queue:failed
 ```
 
-Jika memakai Gateway sebagai fallback, periksa juga:
+Periksa status Gateway dan database-nya:
 
 ```bash
 cd "$HOME/projects/Tugas_CloudComputing/telegramgateway(service2)"

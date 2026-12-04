@@ -63,12 +63,17 @@ Create a .env file in the project root:
 
 ```bash
 TELEGRAM_BOT_TOKEN=your_bot_token_here
-WEBHOOK_URL=https://your-domain.com/webhook
+TELEGRAM_WEBHOOK_URL=https://your-domain.com/webhook
+TELEGRAM_WEBHOOK_SECRET_TOKEN=generate_a_random_secret
+INTERNAL_API_TOKEN=share_the_same_secret_with_siakad
 ```
 
-5. Run locally
+Set `TELEGRAM_WEBHOOK_SECRET_TOKEN` to a strong random value and configure the same `INTERNAL_API_TOKEN` value as `TELEGRAM_GATEWAY_INTERNAL_TOKEN` in SIAKAD. Do not expose either value publicly.
+
+5. Apply database migrations and run locally
 
 ```bash
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
@@ -89,7 +94,9 @@ docker run -d -p 8000:8000 --name telegram-bot fastapi-telegram-bot
 # 📡 Setup Telegram Webhook
 
 ```bash
-curl -X POST "https://api.telegram.org/bot<YOUR_BOT_TOKEN>/setWebhook?url=<YOUR_DOMAIN>/webhook"
+curl -X POST "https://api.telegram.org/bot<YOUR_BOT_TOKEN>/setWebhook" \
+  --data-urlencode "url=<YOUR_DOMAIN>/webhook" \
+  --data-urlencode "secret_token=<TELEGRAM_WEBHOOK_SECRET_TOKEN>"
 ```
 Replace <YOUR_BOT_TOKEN> with your bot token and <YOUR_DOMAIN> with your server domain.
 
@@ -98,6 +105,10 @@ Check if webhook is set correctly:
 ```bash
 curl -X GET "https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getWebhookInfo"
 ```
+
+## Internal message API
+
+`/send-message` and `/messages` require the `X-Internal-Token` header. The Gateway stores each delivery status, Telegram message ID, error, destination, and a message hash for duplicate rejection; it does not store message text. Personal messages accept only positive numeric private chat IDs. Group destinations must be marked with `audience: "general"` and are intended only for non-academic notifications.
 
 # 🌍 Website
 

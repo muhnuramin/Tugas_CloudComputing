@@ -33,11 +33,7 @@ class AuthenticatedSessionController extends Controller
         $user = Auth::user();
 
         if (config('services.telegram.notification_chat_id')) {
-            SendTelegramLoginNotification::dispatch([
-                'name' => $user->name,
-                'email' => $user->email,
-                'message' => 'Pengguna berhasil login ke LMS',
-            ]);
+            SendTelegramLoginNotification::dispatch('Pengguna berhasil login ke LMS.');
         } elseif ($user->telegram_chat_id) {
             // Kirim detail login ke Telegram pribadi hanya jika tujuan grup tidak diatur.
             app(TelegramGatewayService::class)->queueLoginNotification($user, $request);

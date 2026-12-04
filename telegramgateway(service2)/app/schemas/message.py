@@ -1,18 +1,24 @@
 from pydantic import BaseModel, Field
-from typing import Union, Optional
+from typing import Literal, Optional, Union
 
 class SendMessageRequest(BaseModel):
     chat_id: Union[int, str] = Field(
         ...,
-        description="Target Telegram chat ID (misal: 123456789) atau @channelusername"
+        description="Private Telegram chat ID or configured general-notification destination"
     )
     text: str = Field(
         ...,
-        description="Teks pesan yang ingin dikirim"
+        min_length=1,
+        max_length=4096,
+        description="Message text"
     )
     parse_mode: Optional[str] = Field(
         "HTML",
-        description="Mode formatting: 'HTML', 'MarkdownV2', 'Markdown', atau null"
+        description="Telegram formatting mode"
+    )
+    audience: Literal["personal", "general"] = Field(
+        "personal",
+        description="Personal messages are restricted to positive numeric private chat IDs"
     )
 
 class SendMessageResponse(BaseModel):

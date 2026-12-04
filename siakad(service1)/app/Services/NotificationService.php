@@ -25,17 +25,11 @@ class NotificationService
             'data' => $data,
         ]);
 
-        $groupChatId = config('services.telegram.notification_chat_id');
-        $chatId = $groupChatId ?: ($user->hasTelegramChatId() ? $user->telegram_chat_id : null);
-
-        if ($chatId !== null) {
+        if ($user->hasTelegramChatId()) {
             $telegramMessage = "{$title}\n\n{$message}";
-            if ($groupChatId && $user->name) {
-                $telegramMessage = "Penerima: {$user->name}\n\n{$telegramMessage}";
-            }
 
             SendTelegramNotification::dispatch(
-                (string) $chatId,
+                (string) $user->telegram_chat_id,
                 $telegramMessage,
             )->afterCommit();
         }
