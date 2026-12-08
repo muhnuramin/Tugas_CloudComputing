@@ -20,6 +20,12 @@ class SendMessageRequest(BaseModel):
         "personal",
         description="Personal messages are restricted to positive numeric private chat IDs"
     )
+    idempotency_key: Optional[str] = Field(
+        None,
+        min_length=1,
+        max_length=64,
+        description="Stable key reused for retries of the same notification event",
+    )
 
 class SendMessageResponse(BaseModel):
     ok: bool

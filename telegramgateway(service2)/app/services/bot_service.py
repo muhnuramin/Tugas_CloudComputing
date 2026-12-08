@@ -16,7 +16,7 @@ dp.include_router(miniapp.router)
 
 async def set_bot_commands():
     commands = [
-        BotCommand(command="start", description="Mulai bot & lihat Chat ID"),
+        BotCommand(command="start", description="Mulai dan tautkan akun SIAKAD"),
         BotCommand(command="id", description="Cek Chat ID Telegram Anda"),
         BotCommand(command="help", description="Petunjuk penggunaan"),
     ]

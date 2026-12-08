@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Skripsi;
 use App\Models\Dosen;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 
 class SkripsiController extends Controller
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     public function index(Request $request)
     {
         $query = Skripsi::with(['mahasiswa.user', 'mahasiswa.prodi', 'pembimbing1.user', 'pembimbing2.user']);
@@ -105,6 +108,7 @@ class SkripsiController extends Controller
             'status' => Skripsi::STATUS_DITERIMA,
             'tanggal_acc_judul' => now(),
         ]);
+        $this->notificationService->notifySkripsiStatus($skripsi);
 
         return redirect()->back()->with('success', 'Pembimbing berhasil ditentukan');
     }
@@ -136,6 +140,9 @@ class SkripsiController extends Controller
         }
 
         $skripsi->update($updateData);
+        if ($skripsi->wasChanged('status')) {
+            $this->notificationService->notifySkripsiStatus($skripsi);
+        }
 
         return redirect()->back()->with('success', 'Status skripsi berhasil diupdate');
     }
@@ -153,6 +160,9 @@ class SkripsiController extends Controller
             'status' => Skripsi::STATUS_SELESAI,
             'tanggal_selesai' => now(),
         ]);
+        if ($skripsi->wasChanged(['nilai_akhir', 'nilai_huruf', 'status'])) {
+            $this->notificationService->notifySkripsiStatus($skripsi);
+        }
 
         return redirect()->back()->with('success', 'Nilai skripsi berhasil disimpan');
     }

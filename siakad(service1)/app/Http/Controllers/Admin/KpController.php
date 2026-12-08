@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\KerjaPraktek;
 use App\Models\Dosen;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 
 class KpController extends Controller
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     public function index(Request $request)
     {
         $query = KerjaPraktek::with(['mahasiswa.user', 'mahasiswa.prodi', 'pembimbing.user']);
@@ -100,6 +103,7 @@ class KpController extends Controller
             'pembimbing_id' => $validated['pembimbing_id'],
             'status' => KerjaPraktek::STATUS_DISETUJUI,
         ]);
+        $this->notificationService->notifyKpStatus($kp);
 
         return redirect()->back()->with('success', 'Pembimbing berhasil ditentukan');
     }
@@ -115,6 +119,9 @@ class KpController extends Controller
             'status' => $validated['status'],
             'catatan' => $validated['catatan'] ?? $kp->catatan,
         ]);
+        if ($kp->wasChanged('status')) {
+            $this->notificationService->notifyKpStatus($kp);
+        }
 
         return redirect()->back()->with('success', 'Status berhasil diupdate');
     }
@@ -133,6 +140,9 @@ class KpController extends Controller
             ...$validated,
             'status' => KerjaPraktek::STATUS_SELESAI,
         ]);
+        if ($kp->wasChanged(['nilai_akhir', 'nilai_huruf', 'status'])) {
+            $this->notificationService->notifyKpStatus($kp);
+        }
 
         return redirect()->back()->with('success', 'Nilai berhasil disimpan');
     }

@@ -21,9 +21,12 @@ services:
             IGNITION_LOCAL_SITES_PATH: "${PWD}"
         volumes:
             - ".:/var/www/html"
-            - "./vendor/laravel/sail/runtimes/8.4/php.ini:/etc/php/8.4/cli/conf.d/99-sail.ini:ro"
+            - "./docker/php.ini:/etc/php/8.4/cli/conf.d/99-sail.ini:ro"
         networks:
-            - sail
+            sail: null
+            telegram_backend:
+                aliases:
+                    - siakad-web
         depends_on:
             mysql:
                 condition: service_healthy
@@ -41,7 +44,7 @@ services:
             LARAVEL_SAIL: 1
         volumes:
             - ".:/var/www/html"
-            - "./vendor/laravel/sail/runtimes/8.4/php.ini:/etc/php/8.4/cli/conf.d/99-sail.ini:ro"
+            - "./docker/php.ini:/etc/php/8.4/cli/conf.d/99-sail.ini:ro"
         networks:
             - sail
         depends_on:
@@ -86,6 +89,9 @@ services:
 networks:
     sail:
         driver: bridge
+    telegram_backend:
+        external: true
+        name: siakad-telegram-backend
 
 volumes:
     sail-mysql:

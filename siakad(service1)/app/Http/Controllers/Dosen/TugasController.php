@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Kelas;
 use App\Models\Tugas;
 use App\Models\TugasSubmission;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class TugasController extends Controller
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     /**
      * List all tugas for a kelas
      */
@@ -56,6 +59,7 @@ class TugasController extends Controller
         }
 
         $tugas->save();
+        $this->notificationService->notifyTaskPublished($tugas);
 
         return back()->with('success', 'Tugas berhasil dibuat.');
     }
@@ -106,6 +110,10 @@ class TugasController extends Controller
             'graded_at' => now(),
             'graded_by' => Auth::id(),
         ]);
+
+        if ($submission->wasChanged(['nilai', 'feedback'])) {
+            $this->notificationService->notifyTaskGraded($submission);
+        }
 
         return back()->with('success', 'Nilai berhasil disimpan.');
     }

@@ -8,6 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -19,7 +20,12 @@ class SendTelegramLoginNotification implements ShouldQueue
 
     public $timeout = 30;
 
-    public function __construct(public string $message) {}
+    public string $idempotencyKey;
+
+    public function __construct(public string $message)
+    {
+        $this->idempotencyKey = (string) Str::uuid();
+    }
 
     public function handle(TelegramGatewayService $telegramGateway): void
     {
@@ -31,7 +37,13 @@ class SendTelegramLoginNotification implements ShouldQueue
 
         $message = 'Notifikasi login LMS: '.$this->message;
 
-        if (! $telegramGateway->sendMessage($chatId, $message, null, 'general')) {
+        if (! $telegramGateway->sendMessage(
+            $chatId,
+            $message,
+            null,
+            'general',
+            $this->idempotencyKey,
+        )) {
             throw new RuntimeException('Telegram login notification could not be delivered.');
         }
     }

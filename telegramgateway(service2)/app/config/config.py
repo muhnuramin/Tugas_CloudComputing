@@ -26,6 +26,7 @@ class Settings:
     TELEGRAM_WEBHOOK_URL = os.getenv("TELEGRAM_WEBHOOK_URL")
     TELEGRAM_WEBHOOK_SECRET_TOKEN = os.getenv("TELEGRAM_WEBHOOK_SECRET_TOKEN")
     INTERNAL_API_TOKEN = os.getenv("INTERNAL_API_TOKEN")
+    SIAKAD_INTERNAL_BASE_URL = os.getenv("SIAKAD_INTERNAL_BASE_URL")
 
     DB_HOST = os.getenv("DB_HOST", "db")
     DB_PORT = int(os.getenv("DB_PORT", 3306))

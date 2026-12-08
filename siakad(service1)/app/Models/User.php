@@ -17,15 +17,14 @@ class User extends Authenticatable
         'password',
         'role',
         'fakultas_id',
-        'telegram_chat_id',
     ];
 
     /**
-     * Check if user has registered a Telegram Chat ID
+     * Check if the user has verified a Telegram chat
      */
     public function hasTelegramChatId(): bool
     {
-        return !empty($this->telegram_chat_id);
+        return ! empty($this->telegram_chat_id) && $this->telegram_chat_verified_at !== null;
     }
 
     protected $hidden = [
@@ -37,6 +36,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'telegram_chat_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

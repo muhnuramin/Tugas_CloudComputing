@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Models\KerjaPraktek;
 use App\Models\LogbookKp;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class KpController extends Controller
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     public function index()
     {
         $mahasiswa = Auth::user()->mahasiswa;
@@ -70,11 +73,12 @@ class KpController extends Controller
             'kegiatan' => 'required|string',
         ]);
 
-        LogbookKp::create([
+        $logbook = LogbookKp::create([
             'kerja_praktek_id' => $kp->id,
             ...$validated,
             'status' => LogbookKp::STATUS_PENDING,
         ]);
+        $this->notificationService->notifyLogbookSubmitted($logbook);
 
         return redirect()->route('mahasiswa.kp.index')->with('success', 'Logbook berhasil ditambahkan');
     }

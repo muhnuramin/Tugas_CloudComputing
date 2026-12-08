@@ -92,6 +92,46 @@ def test_failed_message_is_recorded_and_can_be_retried(client_and_db, monkeypatc
     assert send_message.await_count == 2
 
 
+def test_distinct_login_events_with_same_text_are_not_deduplicated(client_and_db, monkeypatch):
+    client, test_session = client_and_db
+    send_message = AsyncMock(
+        side_effect=[
+            SimpleNamespace(message_id=323),
+            SimpleNamespace(message_id=324),
+        ]
+    )
+    monkeypatch.setattr(message_router.bot, "send_message", send_message)
+    headers = {"X-Internal-Token": "test-internal-token"}
+
+    first_response = client.post(
+        "/send-message",
+        json={
+            "chat_id": "-1001234567890",
+            "text": "Login notification",
+            "audience": "general",
+            "idempotency_key": "login-event-1",
+        },
+        headers=headers,
+    )
+    second_response = client.post(
+        "/send-message",
+        json={
+            "chat_id": "-1001234567890",
+            "text": "Login notification",
+            "audience": "general",
+            "idempotency_key": "login-event-2",
+        },
+        headers=headers,
+    )
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 200
+    assert send_message.await_count == 2
+    with test_session() as db:
+        messages = db.query(OutboundMessage).order_by(OutboundMessage.id).all()
+        assert len(messages) == 2
+
+
 def test_personal_message_cannot_target_a_group_chat(client_and_db, monkeypatch):
     client, _ = client_and_db
     send_message = AsyncMock()

@@ -25,7 +25,7 @@ class TelegramGatewayService
      */
     public function queueLoginNotification(User $user, ?Request $request = null): void
     {
-        if (empty($user->telegram_chat_id)) {
+        if (! $user->hasTelegramChatId()) {
             return;
         }
 
@@ -54,6 +54,7 @@ class TelegramGatewayService
         string $text,
         ?string $parseMode = 'HTML',
         string $audience = 'personal',
+        ?string $idempotencyKey = null,
     ): bool
     {
         $chatId = (string) $chatId;
@@ -82,6 +83,7 @@ class TelegramGatewayService
             'text' => $text,
             'parse_mode' => $parseMode,
             'audience' => $audience,
+            'idempotency_key' => $idempotencyKey,
         ], fn ($value) => $value !== null);
 
         try {

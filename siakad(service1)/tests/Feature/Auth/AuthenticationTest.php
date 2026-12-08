@@ -132,6 +132,7 @@ test('users can register with valid data', function () {
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'telegram_chat_id' => '123456789',
     ]);
 
     $this->assertAuthenticated();
@@ -140,6 +141,7 @@ test('users can register with valid data', function () {
     $this->assertDatabaseHas('users', [
         'email' => 'test@example.com',
         'name' => 'Test User',
+        'telegram_chat_id' => null,
     ]);
 });
 
@@ -218,6 +220,7 @@ test('telegram notification job sends its message through the configured gateway
             $request['chat_id'] === '123456789' &&
             $request['text'] === 'KRS Disetujui' &&
             $request['audience'] === 'personal' &&
+            ! empty($request['idempotency_key']) &&
             $request->hasHeader('X-Internal-Token', 'test-internal-token') &&
             ! array_key_exists('parse_mode', $request->data());
     });
@@ -237,6 +240,7 @@ test('telegram notification job always sends through the gateway', function () {
         return str_contains($request->url(), '/send-message') &&
             $request['chat_id'] === '123456789' &&
             $request['text'] === 'KRS Disetujui' &&
+            ! empty($request['idempotency_key']) &&
             $request->hasHeader('X-Internal-Token', 'test-internal-token') &&
             ! array_key_exists('parse_mode', $request->data());
     });
@@ -256,6 +260,7 @@ test('general login notification uses the group audience through the gateway', f
     Http::assertSent(function ($request) {
         return $request['chat_id'] === '-1001234567890' &&
             $request['audience'] === 'general' &&
+            ! empty($request['idempotency_key']) &&
             $request->hasHeader('X-Internal-Token', 'test-internal-token') &&
             $request['text'] === 'Notifikasi login LMS: Pengguna berhasil login ke LMS.';
     });
@@ -280,13 +285,14 @@ test('application notifications persist without synchronously contacting telegra
     Http::assertNothingSent();
 });
 
-test('login does not send telegram notification when user has no telegram_chat_id', function () {
+test('login does not send personal Telegram notification to an unverified chat id', function () {
     Http::fake();
     config(['services.telegram.notification_chat_id' => null]);
 
     $user = User::factory()->create([
         'password' => Hash::make('password'),
-        'telegram_chat_id' => null,
+        'telegram_chat_id' => '123456789',
+        'telegram_chat_verified_at' => null,
     ]);
 
     $response = $this->post('/login', [

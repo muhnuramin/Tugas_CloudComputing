@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class PresensiService
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     /**
      * Create a new pertemuan (meeting session)
      */
@@ -34,8 +36,21 @@ class PresensiService
      */
     public function recordPresensi(int $pertemuanId, array $presensiData): void
     {
-        DB::transaction(function () use ($pertemuanId, $presensiData) {
+        $changedStatuses = [];
+
+        DB::transaction(function () use ($pertemuanId, $presensiData, &$changedStatuses) {
+            $existingPresensi = Presensi::with('mahasiswa.user')
+                ->where('pertemuan_id', $pertemuanId)
+                ->whereIn('mahasiswa_id', array_keys($presensiData))
+                ->get()
+                ->keyBy('mahasiswa_id');
+            $mahasiswaUsers = Mahasiswa::with('user')
+                ->whereIn('id', array_keys($presensiData))
+                ->get()
+                ->keyBy('id');
+
             foreach ($presensiData as $mahasiswaId => $status) {
+                $existing = $existingPresensi->get($mahasiswaId);
                 Presensi::updateOrCreate(
                     [
                         'pertemuan_id' => $pertemuanId,
@@ -46,8 +61,36 @@ class PresensiService
                         'waktu_presensi' => $status === Presensi::STATUS_HADIR ? now()->format('H:i:s') : null,
                     ]
                 );
+
+                if (
+                    $existing?->status !== $status
+                    && $status !== Presensi::STATUS_HADIR
+                    && $mahasiswaUsers->get($mahasiswaId)?->user
+                ) {
+                    $changedStatuses[] = [
+                        'user' => $mahasiswaUsers->get($mahasiswaId)->user,
+                        'status' => $status,
+                    ];
+                }
             }
         });
+
+        if ($changedStatuses === []) {
+            return;
+        }
+
+        $pertemuan = Pertemuan::with('jadwalKuliah.kelas.mataKuliah')->findOrFail($pertemuanId);
+        $mataKuliah = $pertemuan->jadwalKuliah->kelas->mataKuliah->nama_mk;
+
+        foreach ($changedStatuses as $changedStatus) {
+            $statusLabel = (new Presensi(['status' => $changedStatus['status']]))->getStatusLabel();
+            $this->notificationService->notifyPresensiStatus(
+                $changedStatus['user'],
+                $mataKuliah,
+                $pertemuan->pertemuan_ke,
+                $statusLabel,
+            );
+        }
     }
 
     /**

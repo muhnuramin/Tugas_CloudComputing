@@ -69,6 +69,7 @@ INTERNAL_API_TOKEN=share_the_same_secret_with_siakad
 ```
 
 Set `TELEGRAM_WEBHOOK_SECRET_TOKEN` to a strong random value and configure the same `INTERNAL_API_TOKEN` value as `TELEGRAM_GATEWAY_INTERNAL_TOKEN` in SIAKAD. Do not expose either value publicly.
+Create the shared internal Docker network once with `docker network create siakad-telegram-backend` before starting either Compose project. The SIAKAD web container and Gateway app join this network; the database containers do not. Set `SIAKAD_INTERNAL_BASE_URL=http://siakad-web` so the Gateway can reach SIAKAD over the internal network.
 
 5. Apply database migrations and run locally
 
@@ -108,7 +109,9 @@ curl -X GET "https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getWebhookInfo"
 
 ## Internal message API
 
-`/send-message` and `/messages` require the `X-Internal-Token` header. The Gateway stores each delivery status, Telegram message ID, error, destination, and a message hash for duplicate rejection; it does not store message text. Personal messages accept only positive numeric private chat IDs. Group destinations must be marked with `audience: "general"` and are intended only for non-academic notifications.
+`/send-message` and `/messages` require the `X-Internal-Token` header. The Gateway stores each delivery status, Telegram message ID, error, destination, and a message hash for duplicate rejection; it does not store message text. Send a stable `idempotency_key` on retries of an event and a new key for each new event. Personal messages accept only positive numeric private chat IDs. Group destinations must be marked with `audience: "general"` and are intended only for non-academic notifications.
+
+To link a personal chat, sign in to SIAKAD, generate a one-time code from Profile, then send `/start <code>` to this bot in a private chat. The code expires after 10 minutes and is stored hashed in SIAKAD. Manually entered Telegram chat IDs are not accepted as verified destinations; existing users must verify their chat again from Profile.
 
 # 🌍 Website
 

@@ -10,10 +10,11 @@ use Illuminate\Support\Facades\Schema;
 
 test('login telegram notification is queued for the users chat id', function () {
     Queue::fake();
-    $user = new User([
+    $user = (new User)->forceFill([
         'name' => 'Test User',
         'role' => 'mahasiswa',
         'telegram_chat_id' => '123456789',
+        'telegram_chat_verified_at' => now(),
     ]);
 
     app(TelegramGatewayService::class)->queueLoginNotification($user);
@@ -42,6 +43,7 @@ test('application notifications are queued after they are saved', function () {
         $user = (new User)->forceFill([
             'id' => 7,
             'telegram_chat_id' => '987654321',
+            'telegram_chat_verified_at' => now(),
         ]);
         $notification = app(NotificationService::class)->send(
             $user,

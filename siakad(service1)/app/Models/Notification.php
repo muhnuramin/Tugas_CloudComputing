@@ -29,6 +29,12 @@ class Notification extends Model
     const TYPE_KRS_REJECTED = 'krs_rejected';
     const TYPE_NILAI_UPDATED = 'nilai_updated';
     const TYPE_PRESENSI_WARNING = 'presensi_warning';
+    const TYPE_TUGAS_UPDATED = 'tugas_updated';
+    const TYPE_TUGAS_SUBMISSION = 'tugas_submission';
+    const TYPE_SKRIPSI_UPDATED = 'skripsi_updated';
+    const TYPE_KP_UPDATED = 'kp_updated';
+    const TYPE_BIMBINGAN_UPDATED = 'bimbingan_updated';
+    const TYPE_ACCOUNT_UPDATED = 'account_updated';
 
     /**
      * User pemilik notifikasi
@@ -83,6 +89,9 @@ class Notification extends Model
             self::TYPE_KRS_REJECTED => '❌',
             self::TYPE_NILAI_UPDATED => '📊',
             self::TYPE_PRESENSI_WARNING => '⚠️',
+            self::TYPE_TUGAS_UPDATED, self::TYPE_TUGAS_SUBMISSION => '📝',
+            self::TYPE_SKRIPSI_UPDATED, self::TYPE_KP_UPDATED, self::TYPE_BIMBINGAN_UPDATED => '🎓',
+            self::TYPE_ACCOUNT_UPDATED => '🔐',
             default => '🔔'
         };
     }
@@ -98,6 +107,9 @@ class Notification extends Model
             self::TYPE_KRS_REJECTED => 'red',
             self::TYPE_NILAI_UPDATED => 'purple',
             self::TYPE_PRESENSI_WARNING => 'amber',
+            self::TYPE_TUGAS_UPDATED, self::TYPE_TUGAS_SUBMISSION => 'blue',
+            self::TYPE_SKRIPSI_UPDATED, self::TYPE_KP_UPDATED, self::TYPE_BIMBINGAN_UPDATED => 'indigo',
+            self::TYPE_ACCOUNT_UPDATED => 'slate',
             default => 'slate'
         };
     }

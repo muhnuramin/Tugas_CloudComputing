@@ -17,6 +17,9 @@ services:
     restart: always
     env_file:
       - .env
+    networks:
+      - default
+      - telegram_backend
     depends_on:
       - db
     ports:
@@ -34,3 +37,8 @@ services:
 
 volumes:
   mysql_data:
+
+networks:
+  telegram_backend:
+    external: true
+    name: siakad-telegram-backend

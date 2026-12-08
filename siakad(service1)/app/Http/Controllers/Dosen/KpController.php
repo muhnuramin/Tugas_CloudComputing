@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Dosen;
 use App\Http\Controllers\Controller;
 use App\Models\KerjaPraktek;
 use App\Models\LogbookKp;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class KpController extends Controller
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     public function index()
     {
         $dosen = Auth::user()->dosen;
@@ -46,6 +49,9 @@ class KpController extends Controller
         ]);
 
         $logbook->update($validated);
+        if ($logbook->wasChanged(['status', 'catatan_pembimbing'])) {
+            $this->notificationService->notifyLogbookReview($logbook);
+        }
 
         return redirect()->back()->with('success', 'Logbook berhasil direview');
     }
@@ -60,6 +66,9 @@ class KpController extends Controller
         ]);
 
         $kp->update(['status' => $validated['status']]);
+        if ($kp->wasChanged('status')) {
+            $this->notificationService->notifyKpStatus($kp);
+        }
 
         return redirect()->back()->with('success', 'Status berhasil diupdate');
     }

@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Skripsi;
 use App\Models\BimbinganSkripsi;
 use App\Models\Dosen;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class SkripsiController extends Controller
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     public function index()
     {
         $dosen = Auth::user()->dosen;
@@ -66,6 +69,9 @@ class SkripsiController extends Controller
             'catatan_dosen' => $validated['catatan_dosen'],
             'status' => $validated['status'],
         ]);
+        if ($bimbingan->wasChanged('status')) {
+            $this->notificationService->notifyBimbinganReview($bimbingan);
+        }
 
         return redirect()->back()->with('success', 'Review bimbingan berhasil disimpan');
     }
@@ -83,6 +89,9 @@ class SkripsiController extends Controller
         ]);
 
         $skripsi->update(['status' => $validated['status']]);
+        if ($skripsi->wasChanged('status')) {
+            $this->notificationService->notifySkripsiStatus($skripsi);
+        }
 
         return redirect()->back()->with('success', 'Status skripsi berhasil diupdate');
     }

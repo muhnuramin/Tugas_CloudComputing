@@ -39,6 +39,7 @@ def _create_outbound_message(payload: SendMessageRequest, chat_id: str) -> Outbo
         {
             "audience": payload.audience,
             "chat_id": chat_id,
+            "idempotency_key": payload.idempotency_key,
             "parse_mode": payload.parse_mode,
             "text": payload.text,
         },

@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Models\Skripsi;
 use App\Models\BimbinganSkripsi;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class SkripsiController extends Controller
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     public function index()
     {
         $mahasiswa = Auth::user()->mahasiswa;
@@ -83,7 +86,7 @@ class SkripsiController extends Controller
         // Default to pembimbing 1
         $dosenId = $skripsi->pembimbing1_id;
 
-        BimbinganSkripsi::create([
+        $bimbingan = BimbinganSkripsi::create([
             'skripsi_id' => $skripsi->id,
             'dosen_id' => $dosenId,
             'tanggal_bimbingan' => now(),
@@ -91,6 +94,7 @@ class SkripsiController extends Controller
             'file_dokumen' => $filePath,
             'status' => BimbinganSkripsi::STATUS_MENUNGGU,
         ]);
+        $this->notificationService->notifyBimbinganRequested($bimbingan);
 
         return redirect()->route('mahasiswa.skripsi.index')
             ->with('success', 'Catatan bimbingan berhasil dikirim');

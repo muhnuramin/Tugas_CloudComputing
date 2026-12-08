@@ -47,13 +47,25 @@
             @endif
         </div>
 
-        <div>
-            <x-input-label for="telegram_chat_id" :value="__('Telegram Chat ID')" />
-            <x-text-input id="telegram_chat_id" name="telegram_chat_id" type="text" class="mt-1 block w-full" :value="old('telegram_chat_id', $user->telegram_chat_id)" placeholder="Contoh: 123456789" />
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {{ __('Masukkan Chat ID Telegram Anda untuk menerima notifikasi saat Anda berhasil login. Dapatkan Chat ID dengan mengirim /start atau /id ke bot Telegram SIAKAD.') }}
-            </p>
-            <x-input-error class="mt-2" :messages="$errors->get('telegram_chat_id')" />
+        <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+            <h3 class="font-medium text-gray-900 dark:text-gray-100">Telegram</h3>
+            @if ($user->hasTelegramChatId())
+                <p class="mt-1 text-sm text-green-700 dark:text-green-400">Akun Telegram pribadi Anda sudah terverifikasi dan tertaut.</p>
+            @else
+                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Tautkan akun Telegram pribadi untuk menerima notifikasi akademik dan keamanan.</p>
+            @endif
+
+            @if (session('telegram_link_token'))
+                <div class="mt-3 rounded bg-gray-50 dark:bg-gray-800 p-3">
+                    <p class="text-sm text-gray-700 dark:text-gray-300">Kirim perintah ini ke bot Telegram SIAKAD dalam 10 menit:</p>
+                    <code class="mt-2 block break-all text-sm text-gray-900 dark:text-gray-100">/start {{ session('telegram_link_token') }}</code>
+                </div>
+            @endif
+
+            <form method="post" action="{{ route('profile.telegram-link.create') }}" class="mt-3">
+                @csrf
+                <x-primary-button>{{ $user->hasTelegramChatId() ? 'Tautkan ulang Telegram' : 'Buat kode tautan Telegram' }}</x-primary-button>
+            </form>
         </div>
 
         <div class="flex items-center gap-4">

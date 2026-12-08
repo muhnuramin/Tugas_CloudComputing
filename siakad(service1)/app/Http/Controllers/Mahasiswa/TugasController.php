@@ -7,12 +7,15 @@ use App\Models\Kelas;
 use App\Models\TahunAkademik;
 use App\Models\Tugas;
 use App\Models\TugasSubmission;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class TugasController extends Controller
 {
+    public function __construct(private NotificationService $notificationService) {}
+
     /**
      * List all tugas for a kelas
      * Supports historical access for archived semesters
@@ -124,7 +127,7 @@ class TugasController extends Controller
         $filename = time() . '_' . $mahasiswa->nim . '_' . $file->getClientOriginalName();
         $path = $file->storeAs("tugas/kelas_{$kelasId}/tugas_{$tugas->id}", $filename);
 
-        TugasSubmission::create([
+        $submission = TugasSubmission::create([
             'tugas_id' => $tugas->id,
             'mahasiswa_id' => $mahasiswa->id,
             'file_path' => $path,
@@ -132,6 +135,7 @@ class TugasController extends Controller
             'catatan' => $validated['catatan'] ?? null,
             'submitted_at' => now(),
         ]);
+        $this->notificationService->notifyTaskSubmission($submission);
 
         return back()->with('success', 'Tugas berhasil dikumpulkan.');
     }

@@ -9,6 +9,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -20,15 +21,25 @@ class SendTelegramNotification implements ShouldQueue
 
     public int $timeout = 15;
 
+    public string $idempotencyKey;
+
     public function __construct(
         public string $chatId,
         public string $message,
         public ?string $parseMode = null,
-    ) {}
+    ) {
+        $this->idempotencyKey = (string) Str::uuid();
+    }
 
     public function handle(TelegramGatewayService $telegramGateway): void
     {
-        if (!$telegramGateway->sendMessage($this->chatId, $this->message, $this->parseMode)) {
+        if (! $telegramGateway->sendMessage(
+            $this->chatId,
+            $this->message,
+            $this->parseMode,
+            'personal',
+            $this->idempotencyKey,
+        )) {
             throw new RuntimeException('Telegram notification delivery failed.');
         }
     }
